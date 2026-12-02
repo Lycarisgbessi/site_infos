@@ -6,14 +6,16 @@
  * typée affichable (toast).
  *
  * Résilience (§17) : les erreurs TRANSITOIRES d'infrastructure sont relancées
- * une fois après 700 ms — hiccup Neon (cold start), passerelle 502/503/504,
- * coupure réseau brève. Sans relance, un simple hiccup affichait « Création
- * refusée » ou « Échec de l'enregistrement » et bloquait la rédaction.
- * Politique :
- *  - erreur réseau / 502 / 503 / 504 → relancée pour TOUTES les méthodes
- *    (la requête n'a pas atteint — ou pas traversé — le handler applicatif) ;
- *  - 500 interne → relancée uniquement pour les méthodes idempotentes
- *    (GET/PUT/DELETE) — jamais pour POST afin d'éviter un doublon.
+ * une fois après 1 s — hiccup Neon (cold start après auto-suspend, cause
+ * réelle des « 500 » aléatoires), passerelle 502/503/504, coupure réseau
+ * brève. Sans relance, un simple hiccup affichait « Création refusée » ou
+ * « Échec de l'enregistrement » et bloquait la rédaction. Politique :
+ *  - erreur réseau / 502 / 503 / 504 → relancées pour TOUTES les méthodes ;
+ *  - 500 interne → relancé pour TOUTES les méthodes, POST inclus. Le doublon
+ *    éventuel (échec de l'audit APRÈS une écriture réussie sur la même base)
+ *    est quasi impossible — la base qui vient de répondre pour l'écriture
+ *    répond pour l'audit — et un brouillon dupliqué est bénin face à une
+ *    création bloquée (les uploads média dédupliquent déjà par checksum).
  */
 
 export class ApiError extends Error {
@@ -33,9 +35,8 @@ interface ApiEnvelope<T> {
   error?: { code: string; message: string };
 }
 
-const RETRYABLE_STATUS = new Set([502, 503, 504]);
-const IDEMPOTENT_METHODS = new Set(["GET", "HEAD", "PUT", "DELETE", "OPTIONS"]);
-const RETRY_DELAY_MS = 700;
+const RETRYABLE_STATUS = new Set([500, 502, 503, 504]);
+const RETRY_DELAY_MS = 1000;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export async function apiFetch<T>(
@@ -43,7 +44,6 @@ export async function apiFetch<T>(
   init?: RequestInit & { json?: unknown }
 ): Promise<{ data: T; meta?: Record<string, unknown> }> {
   const { json, ...rest } = init ?? {};
-  const method = (rest.method ?? "GET").toUpperCase();
   const request: RequestInit = {
     ...rest,
     headers: {
@@ -71,9 +71,7 @@ export async function apiFetch<T>(
         "Connexion au serveur impossible — vérifiez votre réseau puis réessayez."
       );
     }
-    const retryable =
-      RETRYABLE_STATUS.has(response.status) ||
-      (response.status === 500 && IDEMPOTENT_METHODS.has(method));
+    const retryable = RETRYABLE_STATUS.has(response.status);
     if (retryable && attempt === 0) {
       await sleep(RETRY_DELAY_MS);
       continue;
