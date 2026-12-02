@@ -62,7 +62,8 @@ export const blockSchema = z.discriminatedUnion("type", [
     ...blockBase,
     type: z.literal("image"),
     mediaId: z.string().min(1),
-    size: z.enum(["inline", "wide", "full"]),
+    // défaut inline : blocs legacy sans size restent sauvegardables
+    size: z.enum(["inline", "wide", "full"]).default("inline"),
     caption: z.string().max(1000).optional(),
   }),
   z.object({

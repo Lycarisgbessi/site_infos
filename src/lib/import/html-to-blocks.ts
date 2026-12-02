@@ -52,6 +52,7 @@ const MARK_TAGS: Record<string, RichTextMark> = {
   strike: "strike",
   del: "strike",
   code: "code",
+  mark: "highlight",
   sup: "sup",
   sub: "sub",
 };
@@ -329,18 +330,44 @@ export async function htmlToBlocks(
             } as unknown as Block);
             break;
           }
+          // Légende éventuelle (figcaption) : extraite avant la récursion
+          // et restituée en paragraphe italique après le contenu visuel.
+          const captionEl = node.querySelector("figcaption");
+          const figCaption = captionEl ? textOf(captionEl) : null;
+          captionEl?.remove();
           await walk(Array.from(node.children) as HTMLElement[]);
+          if (figCaption) {
+            blocks.push({ id: newBlockId(), type: "paragraph", text: [{ text: figCaption, marks: ["italic"] }] });
+          }
           break;
         }
         case "img": {
+          // Avec identifiant médiathèque (insertion via l'éditeur) : bloc
+          // image direct. JAMAIS de mediaId vide — le schéma le refuse
+          // (422 en boucle, cause racine du blocage de publication).
           const mediaId = node.getAttribute("data-media-id");
-          blocks.push({
-            id: newBlockId(),
-            type: "image",
-            mediaId: mediaId ?? "",
-            size: "wide",
-            caption: node.getAttribute("alt") ?? undefined,
-          } as unknown as Block);
+          if (mediaId) {
+            blocks.push({
+              id: newBlockId(),
+              type: "image",
+              mediaId,
+              size: "wide",
+              caption: node.getAttribute("alt") ?? undefined,
+            });
+            break;
+          }
+          // Sans identifiant : data: → téléversement si disponible ;
+          // externe → paragraphe marqueur (jamais récupéré, SSRF §17.1).
+          const src = (node.getAttribute("src") ?? "").trim();
+          if (!src) break;
+          const orphan = await imageBlock(
+            src,
+            node.getAttribute("alt"),
+            imageIndex++,
+            warnings,
+            options?.uploadImage
+          );
+          if (orphan) blocks.push(orphan);
           break;
         }
         case "p": {
@@ -397,37 +424,6 @@ export async function htmlToBlocks(
           const block: Block = { id: newBlockId(), type: "quote", text };
           if (cite) block.author = textOf(cite);
           blocks.push(block);
-          break;
-        }
-        case "figure": {
-          const img = node.querySelector("img");
-          const captionEl = node.querySelector("figcaption");
-          if (img) {
-            const src = (img.getAttribute("src") ?? "").trim();
-            if (src) {
-              const block = await imageBlock(
-                src,
-                captionEl ? textOf(captionEl) : null,
-                imageIndex++,
-                warnings,
-                options?.uploadImage
-              );
-              if (block) blocks.push(block);
-            }
-          } else if (captionEl) {
-            const text = textOf(captionEl);
-            if (text) {
-              blocks.push({ id: newBlockId(), type: "paragraph", text: [{ text, marks: ["italic"] }] });
-            }
-          }
-          break;
-        }
-        case "img": {
-          const src = (node.getAttribute("src") ?? "").trim();
-          if (src) {
-            const block = await imageBlock(src, null, imageIndex++, warnings, options?.uploadImage);
-            if (block) blocks.push(block);
-          }
           break;
         }
         case "table": {

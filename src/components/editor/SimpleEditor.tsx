@@ -27,12 +27,67 @@ import {
  * qui reconnaît les marqueurs data-media-id / data-video / data-audio.
  */
 
+/** Image portant l'identifiant médiathèque : sans cet attribut personnalisé,
+ *  TipTap DÉTRUIT data-media-id au parse (attributs inconnus non déclarés)
+ *  et htmlToBlocks produit un bloc image invalide (mediaId:"") → PUT 422 en
+ *  boucle, publication impossible. C'était la cause racine du blocage. */
+const MediaImage = Image.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.addAttributes?.(),
+      "data-media-id": {
+        default: null as string | null,
+        parseHTML: (element: HTMLElement) => element.getAttribute("data-media-id"),
+        renderHTML: (attributes: Record<string, unknown>) =>
+          attributes["data-media-id"]
+            ? { "data-media-id": attributes["data-media-id"] as string }
+            : {},
+      },
+    };
+  },
+});
+
 export interface SimpleEditorVideoLabels {
   insertVideo: string;
   videoUrl: string;
   confirm: string;
   cancel: string;
   pickImage: string;
+}
+
+/** Bouton de la barre d'outils — hors composant (stable entre rendus). */
+function Btn({
+  onClick,
+  active,
+  title,
+  children,
+}: {
+  onClick: () => void;
+  active?: boolean;
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={title}
+      aria-label={title}
+      aria-pressed={active}
+      className={`flex h-9 w-9 items-center justify-center rounded-md border transition-colors duration-150 ${
+        active
+          ? "border-brand-red bg-brand-red text-white"
+          : "border-transparent text-ink-soft hover:border-rule hover:bg-paper-alt hover:text-ink"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Séparateur vertical de la barre d'outils. */
+function Sep() {
+  return <span aria-hidden className="mx-1 h-6 w-px bg-rule" />;
 }
 
 export function SimpleEditor({
@@ -52,13 +107,18 @@ export function SimpleEditor({
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
+      // StarterKit v3 inclut déjà Link et Underline : on les désactive ici
+      // (sinon duplication « Duplicate extension names found » avec les
+      // extensions explicites configurées ci-dessous).
       StarterKit.configure({
         heading: { levels: [2, 3, 4] }, // H1/H2/H3 de l'UI → niveaux corps
+        link: false,
+        underline: false,
       }),
       Underline,
       Highlight,
       Link.configure({ openOnClick: false, autolink: true }),
-      Image.configure({ inline: false, allowBase64: false }),
+      MediaImage.configure({ inline: false, allowBase64: false }),
       VideoEmbed,
       Placeholder.configure({ placeholder: "Rédigez ou collez votre article ici — le formatage de Word est conservé…" }),
     ],
@@ -81,8 +141,7 @@ export function SimpleEditor({
       lastEmit.current = initialHtml;
       editor.commands.setContent(initialHtml, { emitUpdate: false });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialHtml]);
+  }, [editor, initialHtml]);
 
   const insertImage = useCallback(
     (mediaId: string, url: string, alt: string) => {
@@ -113,35 +172,6 @@ export function SimpleEditor({
   if (!editor) {
     return <div className="h-[480px] animate-pulse rounded-md border border-rule bg-paper-alt" />;
   }
-
-  const Btn = ({
-    onClick,
-    active,
-    title,
-    children,
-  }: {
-    onClick: () => void;
-    active?: boolean;
-    title: string;
-    children: React.ReactNode;
-  }) => (
-    <button
-      type="button"
-      onClick={onClick}
-      title={title}
-      aria-label={title}
-      aria-pressed={active}
-      className={`flex h-9 w-9 items-center justify-center rounded-md border transition-colors duration-150 ${
-        active
-          ? "border-brand-red bg-brand-red text-white"
-          : "border-transparent text-ink-soft hover:border-rule hover:bg-paper-alt hover:text-ink"
-      }`}
-    >
-      {children}
-    </button>
-  );
-
-  const Sep = () => <span aria-hidden className="mx-1 h-6 w-px bg-rule" />;
 
   return (
     <div className="overflow-hidden rounded-lg border border-rule bg-paper shadow-sm">
