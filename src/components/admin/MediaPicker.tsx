@@ -39,6 +39,46 @@ export interface MediaPickerProps {
   title?: string;
 }
 
+/**
+ * Compression CLIENT des photos avant téléversement (faible débit) : une
+ * photo de téléphone de 4–8 Mo est redimensionnée à 2000 px max et réencodée
+ * en WebP (~300 Ko) — téléversement 10× plus rapide sur connexion lente.
+ * Le serveur réencode de toute façon en WebP côté médiathèque : aucun gain
+ * de qualité à envoyer l'original. GIF (animation) et petits fichiers : tels quels.
+ */
+async function downscaleImage(file: File): Promise<File> {
+  if (!file.type.startsWith("image/") || file.type === "image/gif" || file.size < 400_000) {
+    return file;
+  }
+  try {
+    const bitmap = await createImageBitmap(file);
+    const max = 2000;
+    const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
+    if (scale >= 1) {
+      bitmap.close();
+      return file;
+    }
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      bitmap.close();
+      return file;
+    }
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", 0.85));
+    if (!blob || blob.size >= file.size) return file;
+    return new File([blob], file.name.replace(/\.[a-z0-9]+$/i, ".webp"), {
+      type: "image/webp",
+      lastModified: Date.now(),
+    });
+  } catch {
+    return file; // canvas indisponible (navigateur exotique) : original
+  }
+}
+
 export function MediaPicker({ open, onOpenChange, onSelect, filterType, title }: MediaPickerProps) {
   const { toast } = useToast();
   const [items, setItems] = useState<MediaItem[]>([]);
@@ -80,7 +120,9 @@ export function MediaPicker({ open, onOpenChange, onSelect, filterType, title }:
       // sélectionnée automatiquement dès qu'elle est en ligne).
       const uploadedIds: string[] = [];
       try {
-        for (const file of list) {
+        for (const original of list) {
+          // Compression client (faible débit) : photo de 5 Mo → ~300 Ko WebP
+          const file = await downscaleImage(original);
           const form = new FormData();
           form.set("file", file);
           form.set("title", file.name.replace(/\.[a-z0-9]+$/i, ""));

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Label } from "@/components/ui/label";
 import { apiFetch, errorMessage } from "@/lib/api/client";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Search, Trash2, Archive, CalendarClock, FolderInput, Save, X } from "lucide-react";
+import { Plus, Search, Trash2, Archive, CalendarClock, FolderInput, Save, X, CornerDownRight } from "lucide-react";
 
 /**
  * Liste des articles (§11.2 /admin/articles) : colonnes titre, rubrique,
@@ -119,8 +119,22 @@ export function ArticleListClient({
   );
 
   useEffect(() => {
-    void load(1);
+    const id = window.setTimeout(() => void load(1), 0);
+    return () => window.clearTimeout(id);
   }, [load]);
+
+  // « Publier un autre article » (depuis l'éditeur) : ouvre le dialogue de
+  // création immédiatement, puis nettoie le paramètre d'URL.
+  const searchParams = useSearchParams();
+  const openFromEditor = searchParams.get("nouveau") === "1";
+  useEffect(() => {
+    if (!openFromEditor) return;
+    const id = window.setTimeout(() => {
+      setNewOpen(true);
+      router.replace("/admin/articles");
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [openFromEditor, router]);
 
   // Vues enregistrées (préférences utilisateur)
   useEffect(() => {
@@ -407,6 +421,14 @@ function BulkButton({ label, icon, renderPick }: { label: string; icon: React.Re
   );
 }
 
+interface CategoryRow {
+  id: string;
+  parent_id: string | null;
+  name: string;
+  slug: string;
+  depth: number;
+}
+
 function NewArticleDialog({
   open, onOpenChange, categories, onCreate,
 }: {
@@ -417,6 +439,63 @@ function NewArticleDialog({
 }) {
   const [title, setTitle] = useState("");
   const [catId, setCatId] = useState("");
+  const [search, setSearch] = useState("");
+  // Synchronisation temps réel (demande rédaction 2026-12) : l'arbre complet
+  // des rubriques est rechargé à CHAQUE ouverture — toute rubrique ou
+  // sous-rubrique créée en taxonomie apparaît aussitôt, avec sa hiérarchie.
+  const [tree, setTree] = useState<{ id: string; parent_id: string | null; name: string; depth: number }[]>(
+    () => categories.map((c) => ({ id: c.id, parent_id: null, name: c.name, depth: c.depth }))
+  );
+
+  useEffect(() => {
+    if (!open) return;
+    const id = window.setTimeout(() => {
+      setTitle("");
+      setSearch("");
+      apiFetch<CategoryRow[]>("/api/admin/taxonomies/categories")
+        .then(({ data }) => {
+          setTree(data.map((c) => ({ id: c.id, parent_id: c.parent_id, name: c.name, depth: c.depth })));
+        })
+        .catch(() => undefined);
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [open]);
+
+  // Arborescence : rubriques (depth 0) puis leurs sous-rubriques indentées ;
+  // la recherche filtre en gardant la hiérarchie lisible.
+  const rows = useMemo(() => {
+    const q = search.trim().toLocaleLowerCase("fr-FR");
+    const parents = tree.filter((c) => c.depth === 0);
+    const byParent = new Map<string, typeof tree>();
+    for (const c of tree) {
+      if (c.parent_id) {
+        const list = byParent.get(c.parent_id) ?? [];
+        list.push(c);
+        byParent.set(c.parent_id, list);
+      }
+    }
+    const out: { c: (typeof tree)[number]; isChild: boolean }[] = [];
+    for (const p of parents) {
+      const children = byParent.get(p.id) ?? [];
+      const pMatch = !q || p.name.toLocaleLowerCase("fr-FR").includes(q);
+      const matched = children.filter((ch) => !q || ch.name.toLocaleLowerCase("fr-FR").includes(q));
+      if (q && !pMatch) {
+        for (const ch of matched) out.push({ c: ch, isChild: true });
+      } else {
+        out.push({ c: p, isChild: false });
+        for (const ch of q ? matched : children) out.push({ c: ch, isChild: true });
+      }
+    }
+    // Robustesse : tout élément non rattaché (parent supprimé…) reste visible
+    const seen = new Set(out.map((r) => r.c.id));
+    for (const c of tree) {
+      if (!seen.has(c.id)) out.push({ c, isChild: c.depth > 0 });
+    }
+    return out;
+  }, [tree, search]);
+
+  const selected = tree.find((c) => c.id === catId);
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="bg-paper sm:max-w-md">
@@ -428,16 +507,43 @@ function NewArticleDialog({
             <Label htmlFor="new-title">Titre de travail *</Label>
             <Input id="new-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ex. : Baux miniers : ce qui change en 2026" />
           </div>
-          <div>
-            <Label htmlFor="new-cat">Rubrique *</Label>
-            <Select value={catId} onValueChange={setCatId}>
-              <SelectTrigger id="new-cat" aria-label="Rubrique"><SelectValue placeholder="Choisir…" /></SelectTrigger>
-              <SelectContent className="max-h-64">
-                {categories.map((c) => (
-                  <SelectItem key={c.id} value={c.id}>{"—".repeat(c.depth)} {c.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          <div className="space-y-1.5">
+            <Label htmlFor="new-cat-search">Rubrique *</Label>
+            <Input
+              id="new-cat-search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Rechercher une rubrique ou une sous-rubrique…"
+              autoComplete="off"
+            />
+            <div className="max-h-56 overflow-y-auto rounded-md border border-rule" role="listbox" aria-label="Rubriques disponibles">
+              {rows.length === 0 ? (
+                <p className="p-4 text-center text-sm text-ink-faint">Aucune rubrique trouvée.</p>
+              ) : (
+                rows.map(({ c, isChild }) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    role="option"
+                    aria-selected={c.id === catId}
+                    onClick={() => setCatId(c.id)}
+                    className={`flex w-full items-center gap-1.5 px-3 py-2 text-start text-sm transition-colors ${
+                      c.id === catId
+                        ? "bg-brand-red/10 font-semibold text-brand-red ring-1 ring-inset ring-brand-red/40"
+                        : "text-ink hover:bg-paper-alt"
+                    } ${isChild ? "ps-8 text-[0.82rem]" : "font-semibold"}`}
+                  >
+                    {isChild && <CornerDownRight className="size-3.5 shrink-0 text-ink-faint" aria-hidden />}
+                    <span className="truncate">{c.name}</span>
+                  </button>
+                ))
+              )}
+            </div>
+            {selected && (
+              <p className="text-xs text-ink-faint">
+                Rubrique choisie : <span className="font-semibold text-ink">{selected.name}</span>
+              </p>
+            )}
           </div>
         </div>
         <DialogFooter>

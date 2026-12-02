@@ -20,7 +20,7 @@ import { plainTextFromBlocks } from "@/lib/blocks";
 import { apiFetch, ApiError, errorMessage } from "@/lib/api/client";
 import { useToast } from "@/hooks/use-toast";
 import {
-  Eye, Save, Send, CheckCheck, CalendarClock, Undo2, Archive, ArrowLeft, Unlock, Loader2, Zap, FileUp,
+  Eye, Save, Send, CheckCheck, CalendarClock, Undo2, Archive, ArrowLeft, Unlock, Loader2, Zap, FileUp, FilePlus2,
 } from "lucide-react";
 import type { Block } from "@/types/blocks";
 import type { ARTICLE_FORMATS } from "@/schemas/article";
@@ -136,6 +136,9 @@ export function ArticleEditorClient({
   const [article, setArticle] = useState<EditorArticle>(initial);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+  // Publication réussie → propose « Publier un autre article » (enchaînement
+  // de plusieurs publications sans repasser par la liste — demande rédaction).
+  const [justPublished, setJustPublished] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
   const [lockInfo, setLockInfo] = useState<{ mine: boolean; holder: string | null } | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -425,6 +428,7 @@ export function ArticleEditorClient({
         });
         setArticle((prev) => ({ ...prev, status: data.status }));
         setDirty(false);
+        if (data.status === "published") setJustPublished(true);
         toast({ title: `Statut : ${STATUS_LABELS[data.status] ?? data.status}` });
         router.refresh();
       } catch (error) {
@@ -520,6 +524,17 @@ export function ArticleEditorClient({
           <Button variant="outline" size="sm" onClick={() => void save()} disabled={!rights.editable || !lockInfo?.mine && lockInfo !== null}>
             <Save className="mr-1 size-4" aria-hidden /> Enregistrer
           </Button>
+
+          {justPublished && (
+            <Button
+              size="sm"
+              className="bg-emerald-600 text-white shadow-sm hover:bg-emerald-700"
+              title="Enchaîner : ouvre un nouvel article à rédiger et publier"
+              onClick={() => router.push("/admin/articles?nouveau=1")}
+            >
+              <FilePlus2 className="mr-1 size-4" aria-hidden /> Publier un autre article
+            </Button>
+          )}
 
           {(article.status === "draft" || article.status === "changes_requested") && (
             <>

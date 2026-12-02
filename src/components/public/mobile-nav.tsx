@@ -7,7 +7,10 @@ import { useTheme } from "next-themes";
 export function ThemeToggle() {
   const { theme, setTheme, systemTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    const id = window.setTimeout(() => setMounted(true), 0);
+    return () => window.clearTimeout(id);
+  }, []);
   if (!mounted) return <span className="size-9" />;
   
   const currentTheme = theme === "system" ? systemTheme : theme;
@@ -57,7 +60,22 @@ export function MobileMenu({ items }: { items: NavItem[] }) {
             </div>
             <ul className="divide-y divide-rule overflow-y-auto px-2 py-2">
               {items.map((item) => (
-                <li key={item.label}><Link href={item.href} onClick={() => setOpen(false)} className="block border-b border-white/10 px-3 py-3 text-sm font-semibold text-white/90 transition-colors hover:bg-white/10 hover:text-red-bright">{item.label}</Link></li>
+                <li key={item.label}>
+                  <Link href={item.href} onClick={() => setOpen(false)} className="block border-b border-white/10 px-3 py-3 text-sm font-semibold text-white/90 transition-colors hover:bg-white/10 hover:text-red-bright">{item.label}</Link>
+                  {/* Sous-rubriques — indentées sous leur rubrique parente */}
+                  {item.children && item.children.length > 0 && (
+                    <ul className="border-b border-white/10 pb-1">
+                      {item.children.map((ch) => (
+                        <li key={ch.href}>
+                          <Link href={ch.href} onClick={() => setOpen(false)} className="block px-8 py-2 text-[0.8rem] font-medium text-white/70 transition-colors hover:bg-white/10 hover:text-red-bright">
+                            <span aria-hidden className="me-2 text-brand-red">↳</span>
+                            {ch.label}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
               ))}
             </ul>
             <div className="border-t border-rule p-4">

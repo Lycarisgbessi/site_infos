@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getTranslations, localeTag, type Locale } from "@/lib/i18n";
 import { LanguageSwitcher } from "@/lib/i18n/language-switcher";
 import { getAdCampaigns, getMainMenu, getWeather, type NavItem } from "@/lib/public/homepage-data";
+import { CategoryNav } from "./category-nav";
 import { AdBanner } from "./ad-slot";
 import { WorldClock } from "./world-clock";
 import { SloganTypewriter } from "./slogan-typewriter";
@@ -80,46 +81,6 @@ export async function TopBar() {
   );
 }
 
-/** Lit un drapeau optionnel du modèle MenuItem (open_new_tab, highlight).
- * Défensif : la couche données (NavItem) ne les expose pas encore forcément,
- * et le nommage peut être camelCase (openNewTab) ou snake_case (open_new_tab). */
-function menuFlag(item: NavItem, camelCase: string, snakeCase: string): boolean {
-  const rec = item as unknown as Record<string, unknown>;
-  return Boolean(rec[camelCase] ?? rec[snakeCase]);
-}
-
-function NavLinks({ items }: { items: NavItem[] }) {
-  return (
-    <>
-      {items.map((item) => {
-        const highlighted = menuFlag(item, "highlight", "highlight");
-        const openNewTab = menuFlag(item, "openNewTab", "open_new_tab");
-        return (
-          <Link
-            key={item.label}
-            href={item.href}
-            target={openNewTab ? "_blank" : undefined}
-            rel={openNewTab ? "noopener noreferrer" : undefined}
-            className={`group relative flex h-11 items-center whitespace-nowrap px-2.5 text-[0.83rem] font-semibold tracking-wide transition-colors duration-200 hover:text-white xl:px-3 ${
-              highlighted ? "text-red-bright" : "text-white/90"
-            }`}
-          >
-            {item.label}
-            {/* Barre rouge — se déploie de gauche à droite sous l'item au
-                survol ; permanente si l'item est mis en avant (highlight) */}
-            <span
-              aria-hidden
-              className={`pointer-events-none absolute inset-x-2 bottom-0 h-[3px] origin-left rounded-full bg-gradient-to-r from-brand-red to-orange-500 transition-transform duration-300 ease-[var(--ease-signal)] rtl:origin-right ${
-                highlighted ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"
-              }`}
-            />
-          </Link>
-        );
-      })}
-    </>
-  );
-}
-
 export async function SiteHeader() {
   const { translate, locale } = await getTranslations();
   const [dbItems, settings, adCampaigns] = await Promise.all([
@@ -128,21 +89,20 @@ export async function SiteHeader() {
     getAdCampaigns().catch(() => ({})),
   ]);
 
-  // Liens statiques ajoutés après les items DB (pas de doublon si le menu
+  // Liens statiques ajoutés APRÈS les rubriques (pas de doublon si le menu
   // « main » pointe déjà vers l'une de ces routes). Vidéos suit le flag
   // features.tv, lu comme /video : absent ou "true" = actif.
   const tvEnabled = settings["features.tv"] !== "false";
-  // Le menu doit rester LISIBLE et tenir dans la bande sans défilement :
-  // rubriques de la base plafonnées + liens essentiels (À propos, Vidéos,
-  // Podcast). Rubriques/Dossiers/équivalent restent dans le footer et le
-  // menu mobile.
+  // Rubriques = taxonomie en direct (getMainMenu) — AUCUN plafond : le bandeau
+  // défile horizontalement (demande rédaction 2026-12) et chaque rubrique à
+  // sous-rubriques ouvre un menu déroulant au survol (CategoryNav).
   const staticItems: NavItem[] = [
     { label: translate("public.nav.about"), href: "/pages/a-propos" },
     ...(tvEnabled ? [{ label: translate("public.nav.videos"), href: "/video" }] : []),
     { label: translate("public.nav.podcast"), href: "/podcast" },
   ];
   const seenHrefs = new Set(dbItems.map((it) => it.href));
-  const items = [...dbItems.slice(0, 7), ...staticItems.filter((it) => !seenHrefs.has(it.href))];
+  const items = [...dbItems, ...staticItems.filter((it) => !seenHrefs.has(it.href))];
 
   return (
     <header className="bg-paper">
@@ -186,9 +146,7 @@ export async function SiteHeader() {
       >
         <div className="container-page flex items-center justify-between">
           <MobileMenu items={items} />
-          <div className="hidden items-center overflow-x-auto scrollbar-none md:flex">
-            <NavLinks items={items} />
-          </div>
+          <CategoryNav items={items} />
           <div className="flex items-center gap-1 [&_button]:text-white/90 [&_button:hover]:text-red-bright [&_svg]:current-color">
             <LanguageSwitcher
               currentLocale={locale as Locale}

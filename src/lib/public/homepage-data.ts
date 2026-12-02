@@ -486,6 +486,8 @@ export async function getWorldArticles(count = 8): Promise<PublicArticle[]> {
 export interface NavItem {
   label: string;
   href: string;
+  /** Sous-rubriques (menu déroulant au survol) — lues en direct de la taxonomie. */
+  children?: NavItem[];
 }
 
 // ─── Régie publicitaire (régie simplifiée 2026-10) ─────────────────────
@@ -700,20 +702,48 @@ function menuItemHref(
   }
 }
 
-/** Menu principal — cible category → route /rubrique/{slug} ; page/dossier/
- * tag → routes dédiées. Résolution des slugs en une requête par type
- * (pas de N+1) ; les rubriques is_visible=false sortent du menu. */
+/** Menu principal — SYNCHRONISÉ avec la taxonomie (§05.2) : toute rubrique
+ * créée dans l'admin (show_in_nav, non supprimée) apparaît systématiquement
+ * dans le menu horizontal, ses sous-rubriques en menu déroulant. Les items
+ * du menu « main » hors rubriques (Accueil, pages personnalisées) sont
+ * conservés ; les anciennes entrées de type category deviennent redondantes
+ * et sortent du menu. */
 export async function getMainMenu(): Promise<NavItem[]> {
-  const menu = await db.menu.findUnique({
-    where: { key: "main" },
-    include: { items: { where: { is_visible: true }, orderBy: { position: "asc" } } },
+  // ① Rubriques — source de vérité : la table categories (lues en direct,
+  // les pages publiques sont force-dynamic → zéro décalage).
+  const cats = await db.category.findMany({
+    where: { deleted_at: null, show_in_nav: true, parent_id: null },
+    orderBy: [{ position: "asc" }, { name: "asc" }],
+    select: {
+      name: true,
+      slug: true,
+      children: {
+        where: { deleted_at: null, show_in_nav: true },
+        orderBy: [{ position: "asc" }, { name: "asc" }],
+        select: { name: true, slug: true },
+      },
+    },
   });
-  if (!menu) return [];
+  const catItems: NavItem[] = cats.map((c) => ({
+    label: c.name,
+    href: `/rubrique/${c.slug}`,
+    ...(c.children.length > 0
+      ? { children: c.children.map((ch) => ({ label: ch.name, href: `/rubrique/${ch.slug}` })) }
+      : {}),
+  }));
 
-  const slugById = await resolveMenuTargets(menu.items);
-  return menu.items
-    .map((it) => ({ label: it.label, href: menuItemHref(it, slugById) }))
-    .filter((it): it is NavItem => it.href !== null);
+  // ② Items du menu « main » non-catégorie (Accueil, pages libres)
+  let dbItems: NavItem[] = [];
+  if (menu) {
+    const slugById = await resolveMenuTargets(menu.items);
+    dbItems = (menu.items)
+      .map((it) => ({ label: it.label, href: menuItemHref(it, slugById) }))
+      .filter((it): it is NavItem => it.href !== null);
+  }
+
+  const home = dbItems.filter((it) => it.href === "/");
+  const others = dbItems.filter((it) => it.href !== "/" && !it.href.startsWith("/rubrique/"));
+  return [...home, ...catItems, ...others];
 }
 
 export interface SiteBannerView {
