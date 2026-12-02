@@ -34,7 +34,10 @@ import {
 const MediaImage = Image.extend({
   addAttributes() {
     return {
-      ...this.parent?.addAttributes?.(),
+      // this.parent EST la méthode héritée : on l'appelle pour conserver
+      // les attributs natifs de l'image (src, alt, title) — sans cet appel,
+      // l'image insérée est rendue sans src (invisible).
+      ...this.parent?.(),
       "data-media-id": {
         default: null as string | null,
         parseHTML: (element: HTMLElement) => element.getAttribute("data-media-id"),
