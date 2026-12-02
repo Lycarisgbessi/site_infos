@@ -197,7 +197,13 @@ export function ArticleListClient({
         method: "POST",
         json: { title, category_id: catId },
       });
-      router.push(`/admin/articles/${data.id}`);
+      // Navigation COMPLÈTE (et non router.push) : après un déploiement, un
+      // onglet resté ouvert tourne avec l'ancien runtime React — la
+      // navigation client vers le nouvel éditeur peut alors échouer
+      // silencieusement (l'article est créé côté serveur, mais l'éditeur ne
+      // s'ouvre jamais). Un chargement complet reprend HTML + chunks frais
+      // du serveur : ce chemin critique ne peut plus échouer ainsi.
+      window.location.assign(`/admin/articles/${data.id}`);
     } catch (error) {
       toast({ title: "Création refusée", description: errorMessage(error), variant: "destructive" });
     }

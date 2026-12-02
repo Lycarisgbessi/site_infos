@@ -530,7 +530,9 @@ export function ArticleEditorClient({
               size="sm"
               className="bg-emerald-600 text-white shadow-sm hover:bg-emerald-700"
               title="Enchaîner : ouvre un nouvel article à rédiger et publier"
-              onClick={() => router.push("/admin/articles?nouveau=1")}
+              // Chargement complet — cf. createArticle : immunisé contre le
+              // décalage onglet ouvert / déploiement récent.
+              onClick={() => window.location.assign("/admin/articles?nouveau=1")}
             >
               <FilePlus2 className="mr-1 size-4" aria-hidden /> Publier un autre article
             </Button>
