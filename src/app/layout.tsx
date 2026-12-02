@@ -8,6 +8,7 @@ import { getSettingsValues } from "@/server/services/settings";
 import { AudioPlayerProvider } from "@/components/public/audio-player/context";
 import { AudioFloatingBar } from "@/components/public/audio-player/floating-bar";
 import { PwaRegister } from "@/components/public/pwa/pwa-register";
+import { GlobalErrorWatcher } from "@/components/global-error-watcher";
 import { InstallBanner } from "@/components/public/pwa/install-banner";
 import { MagazineTeaserCorner } from "@/components/public/ad-corner";
 import { SidePeekAd } from "@/components/public/side-peek-ad";
@@ -140,6 +141,8 @@ export default async function RootLayout({
 
           {/* PWA — service worker + bannière d'installation/notifications */}
           <PwaRegister />
+          {/* Récupération globale des chunks périmés (hors boundaries React) */}
+          <GlobalErrorWatcher />
           <InstallBanner
             labels={{
               installTitle: translate("public.pwa.installTitle"),

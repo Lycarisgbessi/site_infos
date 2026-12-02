@@ -64,7 +64,11 @@ export function MediaPicker({ open, onOpenChange, onSelect, filterType, title }:
   }, [q, type, toast]);
 
   useEffect(() => {
-    if (open) void load();
+    if (!open) return;
+    // Différé hors du corps d'effet (setState async) + laisse l'animation
+    // d'ouverture du dialogue démarrer avant le fetch.
+    const id = window.setTimeout(() => void load(), 0);
+    return () => window.clearTimeout(id);
   }, [open, load]);
 
   const uploadFiles = useCallback(
@@ -80,11 +84,17 @@ export function MediaPicker({ open, onOpenChange, onSelect, filterType, title }:
           const form = new FormData();
           form.set("file", file);
           form.set("title", file.name.replace(/\.[a-z0-9]+$/i, ""));
-          const res = await fetch("/api/admin/media", { method: "POST", body: form });
-          const payload = (await res.json()) as {
+          // Relance unique sur échec transitoire (hiccup DB, passerelle,
+          // réseau bref) — un FormData est réutilisable tel quel.
+          let res = await fetch("/api/admin/media", { method: "POST", body: form });
+          if (res.status >= 500 || res.status === 429) {
+            await new Promise((r) => setTimeout(r, 800));
+            res = await fetch("/api/admin/media", { method: "POST", body: form });
+          }
+          const payload = (await res.json().catch(() => null)) as {
             data?: { media: { id: string; url: string; duplicate?: boolean }; warning?: string };
             error?: { message: string };
-          };
+          } | null;
           if (!res.ok || payload.error) {
             toast({ title: "Téléversement refusé", description: payload.error?.message ?? `Erreur ${res.status}`, variant: "destructive" });
           } else if (payload.data?.media.duplicate) {
