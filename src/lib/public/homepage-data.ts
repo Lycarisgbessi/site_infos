@@ -733,6 +733,10 @@ export async function getMainMenu(): Promise<NavItem[]> {
   }));
 
   // ② Items du menu « main » non-catégorie (Accueil, pages libres)
+  const menu = await db.menu.findUnique({
+    where: { key: "main" },
+    include: { items: { where: { is_visible: true }, orderBy: { position: "asc" } } },
+  });
   let dbItems: NavItem[] = [];
   if (menu) {
     const slugById = await resolveMenuTargets(menu.items);
