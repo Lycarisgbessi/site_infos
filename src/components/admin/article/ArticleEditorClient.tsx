@@ -11,6 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { MediaPicker, type MediaItem } from "@/components/admin/MediaPicker";
 import { SimpleEditor } from "@/components/editor/SimpleEditor";
 import { blocksToHtml } from "@/lib/import/blocks-to-html";
@@ -139,6 +140,9 @@ export function ArticleEditorClient({
   // Publication réussie → propose « Publier un autre article » (enchaînement
   // de plusieurs publications sans repasser par la liste — demande rédaction).
   const [justPublished, setJustPublished] = useState(false);
+  // Fenêtre automatique post-publication (systématique — demande rédaction) :
+  // « Publier un autre article » / « Voir l'article » / « Continuer ici ».
+  const [publishPromptOpen, setPublishPromptOpen] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
   const [lockInfo, setLockInfo] = useState<{ mine: boolean; holder: string | null } | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -428,7 +432,10 @@ export function ArticleEditorClient({
         });
         setArticle((prev) => ({ ...prev, status: data.status }));
         setDirty(false);
-        if (data.status === "published") setJustPublished(true);
+        if (data.status === "published" || data.status === "updated") {
+          setJustPublished(true);
+          setPublishPromptOpen(true);
+        }
         toast({ title: `Statut : ${STATUS_LABELS[data.status] ?? data.status}` });
         router.refresh();
       } catch (error) {
@@ -909,6 +916,44 @@ export function ArticleEditorClient({
           </TabsContent>
         </Tabs>
       </div>
+
+      {/* Fenêtre automatique post-publication — enchaîner les articles
+          sans repasser par le tableau de bord (demande rédaction 2026-12) */}
+      <Dialog open={publishPromptOpen} onOpenChange={setPublishPromptOpen}>
+        <DialogContent className="bg-paper sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 font-serif">
+              <CheckCheck className="size-5 text-emerald-600" aria-hidden /> Article publié
+            </DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-ink-soft">
+            « {article.title || "Votre article"} » est en ligne. Que souhaitez-vous faire maintenant ?
+          </p>
+          <DialogFooter className="flex-col gap-2 sm:flex-col">
+            <Button
+              className="w-full bg-emerald-600 text-white hover:bg-emerald-700"
+              // Chargement complet — cf. createArticle : immunisé contre le
+              // décalage onglet ouvert / déploiement récent.
+              onClick={() => window.location.assign("/admin/articles?nouveau=1")}
+            >
+              <FilePlus2 className="mr-1 size-4" aria-hidden /> Publier un autre article
+            </Button>
+            <Button
+              variant="outline"
+              className="w-full"
+              onClick={() => {
+                const slug = article.slug.trim();
+                if (slug) window.open(`/article/${slug}`, "_blank", "noopener");
+              }}
+            >
+              <Eye className="mr-1 size-4" aria-hidden /> Voir l&apos;article publié
+            </Button>
+            <Button variant="ghost" className="w-full" onClick={() => setPublishPromptOpen(false)}>
+              Continuer ici
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <MediaPicker
         open={pickerOpen}
