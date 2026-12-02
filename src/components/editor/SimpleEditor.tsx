@@ -8,7 +8,7 @@ import Highlight from "@tiptap/extension-highlight";
 import Link from "@tiptap/extension-link";
 import Image from "@tiptap/extension-image";
 import Placeholder from "@tiptap/extension-placeholder";
-import { VideoEmbed } from "./VideoEmbed";
+import { VideoEmbed, isVideoUrl } from "./VideoEmbed";
 import { MediaPicker } from "@/components/admin/MediaPicker";
 import {
   Bold, Italic, Underline as UnderlineIcon, Highlighter, Strikethrough, Link2,
@@ -129,6 +129,17 @@ export function SimpleEditor({
     editorProps: {
       attributes: {
         class: "prose-simple min-h-[420px] focus:outline-none px-4 py-5",
+      },
+      // Collage d'une URL vidéo (YouTube, Drive, MP4 direct) : convertie
+      // automatiquement en vidéo intégrée — le lien nu, lui, resterait un
+      // simple texte que la conversion en blocs ne transforme jamais.
+      handlePaste: (view, event) => {
+        const text = (event.clipboardData?.getData("text/plain") ?? "").trim();
+        if (!text || /\s/.test(text) || !isVideoUrl(text)) return false;
+        const nodeType = view.state.schema.nodes.videoEmbed;
+        if (!nodeType) return false;
+        view.dispatch(view.state.tr.replaceSelectionWith(nodeType.create({ url: text })));
+        return true;
       },
     },
     onUpdate: ({ editor }) => {

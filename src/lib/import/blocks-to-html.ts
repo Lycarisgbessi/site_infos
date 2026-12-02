@@ -72,6 +72,9 @@ export function blocksToHtml(blocks: Block[] | unknown): string {
         case "video":
           if (b.provider === "youtube" && b.playbackId) {
             out.push(`<figure data-video="https://www.youtube.com/watch?v=${b.playbackId}">🎬 Vidéo YouTube</figure>`);
+          } else if (b.url) {
+            // Fichier direct : conservé pour la reconversion htmlToBlocks
+            out.push(`<figure data-video="${escapeHtml(b.url)}">🎬 Vidéo</figure>`);
           } else if (b.mediaId) {
             out.push(`<figure data-video="media:${b.mediaId}">🎬 Vidéo</figure>`);
           }

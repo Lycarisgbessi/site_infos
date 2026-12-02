@@ -309,13 +309,34 @@ export async function htmlToBlocks(
           const videoUrl = node.getAttribute("data-video");
           const audioUrl = node.getAttribute("data-audio");
           if (videoUrl) {
-            const youtube = videoUrl.match(/[?&]v=([\w-]{6,})/)?.[1] ?? videoUrl.match(/youtu\.be\/([\w-]{6,})/)?.[1];
-            if (youtube) {
-              blocks.push({ id: newBlockId(), type: "video", provider: "youtube", playbackId: youtube });
-            } else if (/\.mp4($|\?)/i.test(videoUrl) || videoUrl.startsWith("media:")) {
-              blocks.push({ id: newBlockId(), type: "video", mediaId: videoUrl.startsWith("media:") ? videoUrl.slice(6) : undefined, provider: undefined, playbackId: undefined } as unknown as Block);
+            // Normalisation MIROIR de playerSrc (VideoEmbed) : le bloc rendu
+            // public doit être le même que l'aperçu de l'éditeur — sinon la
+            // vidéo « disparaît » après publication (shorts en iframe brute
+            // refusée par YouTube, Drive sans /preview bloqué par
+            // X-Frame-Options, MP4 direct sans source rendue à null).
+            const yt =
+              videoUrl.match(/[?&]v=([\w-]{6,})/)?.[1] ??
+              videoUrl.match(/youtu\.be\/([\w-]{6,})/)?.[1] ??
+              videoUrl.match(/youtube(?:-nocookie)?\.com\/(?:embed|shorts|live)\/([\w-]{6,})/)?.[1];
+            if (yt) {
+              blocks.push({ id: newBlockId(), type: "video", provider: "youtube", playbackId: yt });
             } else {
-              blocks.push({ id: newBlockId(), type: "embed", provider: videoUrl.includes("drive.google") ? "iframe" : "iframe", url: videoUrl });
+              const drive = videoUrl.match(/drive\.google\.com\/file\/d\/([\w-]{10,})/)?.[1];
+              if (drive) {
+                // /preview obligatoire : l'URL brute est refusée en iframe
+                blocks.push({
+                  id: newBlockId(),
+                  type: "embed",
+                  provider: "iframe",
+                  url: `https://drive.google.com/file/d/${drive}/preview`,
+                });
+              } else if (/^media:/.test(videoUrl)) {
+                blocks.push({ id: newBlockId(), type: "video", mediaId: videoUrl.slice(6) });
+              } else if (/\.(mp4|webm|ogg|m4v)($|\?)/i.test(videoUrl)) {
+                blocks.push({ id: newBlockId(), type: "video", url: videoUrl });
+              } else {
+                blocks.push({ id: newBlockId(), type: "embed", provider: "iframe", url: videoUrl });
+              }
             }
             break;
           }

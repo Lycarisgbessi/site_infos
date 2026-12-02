@@ -19,6 +19,15 @@ function playerSrc(url: string): { kind: "youtube" | "drive" | "file"; src: stri
   return null;
 }
 
+/** Le texte collé est-il une URL vidéo explicite (YouTube, Drive, fichier
+ *  direct) ? Plus strict que playerSrc : une URL quelconque (article, lien
+ *  externe) ne doit PAS être convertie en vidéo au collage. */
+export function isVideoUrl(url: string): boolean {
+  if (/youtu\.be\//.test(url) || /youtube(?:-nocookie)?\.com\//.test(url)) return true;
+  if (/drive\.google\.com\//.test(url)) return true;
+  return /\.(mp4|webm|ogg|m4v)($|\?)/i.test(url);
+}
+
 export const VideoEmbed = Node.create({
   name: "videoEmbed",
   group: "block",
@@ -39,6 +48,15 @@ export const VideoEmbed = Node.create({
     return [
       { tag: 'figure[data-video]' },
       { tag: 'iframe[data-video]' },
+      // Codes d'intégration collés (« Partager → Intégrer » YouTube, Drive,
+      // fichier MP4 direct) : sans ces règles, TipTap SUPPRIME l'iframe
+      // inconnue et la vidéo ne devient jamais un bloc — c'est la cause
+      // principale des vidéos absentes après publication.
+      { tag: "iframe[src*='youtube.com/embed']", getAttrs: (element: HTMLElement) => ({ url: element.getAttribute("src") ?? "" }) },
+      { tag: "iframe[src*='youtube-nocookie.com/embed']", getAttrs: (element: HTMLElement) => ({ url: element.getAttribute("src") ?? "" }) },
+      { tag: "iframe[src*='youtu.be/']", getAttrs: (element: HTMLElement) => ({ url: element.getAttribute("src") ?? "" }) },
+      { tag: "iframe[src*='drive.google.com']", getAttrs: (element: HTMLElement) => ({ url: element.getAttribute("src") ?? "" }) },
+      { tag: "iframe[src*='.mp4']", getAttrs: (element: HTMLElement) => ({ url: element.getAttribute("src") ?? "" }) },
     ];
   },
 

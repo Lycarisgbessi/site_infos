@@ -76,6 +76,8 @@ export const blockSchema = z.discriminatedUnion("type", [
     ...blockBase,
     type: z.literal("video"),
     mediaId: z.string().min(1).optional(),
+    // Fichier vidéo direct externe (MP4/WebM) — alternative à la médiathèque
+    url: z.string().max(2000).optional(),
     provider: z.enum(["mux", "youtube"]).optional(),
     playbackId: z.string().max(200).optional(),
     caption: z.string().max(1000).optional(),

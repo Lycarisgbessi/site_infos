@@ -42,6 +42,8 @@ export type Block =
       id: string;
       type: "video";
       mediaId?: string;
+      /** Fichier vidéo direct externe (MP4/WebM) — alternative à la médiathèque. */
+      url?: string;
       provider?: "mux" | "youtube";
       playbackId?: string;
       caption?: string;

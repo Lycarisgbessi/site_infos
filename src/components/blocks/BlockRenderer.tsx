@@ -279,6 +279,15 @@ function BlockView({
           </figure>
         );
       }
+      // Fichier vidéo direct externe (MP4/WebM) — lecteur natif
+      if (block.url) {
+        return (
+          <figure className="my-8">
+            <video controls preload="metadata" src={block.url} className="h-auto w-full" />
+            {block.caption && <figcaption className="mt-2 text-xs text-ink-faint">{block.caption}</figcaption>}
+          </figure>
+        );
+      }
       const media = block.mediaId ? mediaById.get(block.mediaId) : undefined;
       if (!media) return null;
       return (
