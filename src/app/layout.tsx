@@ -76,14 +76,51 @@ export default async function RootLayout({
 
   // Campagnes publicitaires + derniers articles (cache-cache magazine) +
   // réglages des présences taquines — best-effort, jamais bloquants.
-  const [adCampaigns, latestArticles, houseLabels, adSettings] = await Promise.all([
+  const [adCampaigns, latestArticles, houseLabels, adSettings, contactValues] = await Promise.all([
     getAdCampaigns().catch(() => ({}) as Awaited<ReturnType<typeof getAdCampaigns>>),
     getLatestArticles(5).catch(() => []),
     buildHouseLabels(),
     getSettingsValues(["ads.interstitial", "ads.sidebar"]).catch(() => ({}) as Record<string, string>),
+    // Coordonnées réelles pour le chatbot (synchro Admin → Paramètres)
+    getSettingsValues(["contact.emails", "contact.phones", "contact.address"]).catch(
+      () => ({}) as Record<string, string>
+    ),
   ]);
   const interstitialEnabled = adSettings["ads.interstitial"] !== "false";
   const sidePeekEnabled = adSettings["ads.sidebar"] !== "false";
+
+  // Résumé des coordonnées → réponses du chatbot (jamais de contact codé en dur)
+  const contactHint = ((): string => {
+    const parse = (raw: string | undefined): unknown => {
+      if (!raw) return null;
+      try {
+        return JSON.parse(raw);
+      } catch {
+        return raw;
+      }
+    };
+    const parts: string[] = [];
+    const emails = parse(contactValues["contact.emails"]);
+    if (Array.isArray(emails)) {
+      const first = emails.find((v): v is string => typeof v === "string" && v.includes("@"));
+      if (first) parts.push(`✉ ${first}`);
+    } else if (typeof emails === "object" && emails !== null) {
+      const first = Object.values(emails).find((v): v is string => typeof v === "string" && v.includes("@"));
+      if (first) parts.push(`✉ ${first}`);
+    } else if (typeof emails === "string" && emails.includes("@")) {
+      parts.push(`✉ ${emails}`);
+    }
+    const phones = parse(contactValues["contact.phones"]);
+    if (Array.isArray(phones)) {
+      const first = phones.find((v): v is string => typeof v === "string" && v.trim());
+      if (first) parts.push(`☎ ${first}`);
+    } else if (typeof phones === "string" && phones.trim()) {
+      parts.push(`☎ ${phones}`);
+    }
+    const address = parse(contactValues["contact.address"]);
+    if (typeof address === "string" && address.trim()) parts.push(`📍 ${address.trim()}`);
+    return parts.join(" · ") || undefined;
+  })();
 
   return (
     <html lang={localeTag(locale)} dir={localeDir(locale)} suppressHydrationWarning>
@@ -136,8 +173,8 @@ export default async function RootLayout({
             />
           </AudioPlayerProvider>
 
-          {/* Chatbot — coin inférieur droit */}
-          <Chatbot />
+          {/* Chatbot — coin inférieur droit (coordonnées réelles des réglages) */}
+          <Chatbot contactHint={contactHint} />
 
           {/* PWA — service worker + bannière d'installation/notifications */}
           <PwaRegister />

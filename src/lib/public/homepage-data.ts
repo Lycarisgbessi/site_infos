@@ -149,16 +149,33 @@ export async function getHeroArticles(count = 5): Promise<PublicArticle[]> {
     hero.push(article);
   }
 
-  // Complétion avec les articles récents par importance (jamais de une vide).
+  // Complétion avec les publications les plus récentes d'abord (balayage
+  // automatique du plus récent au plus ancien — demande rédaction 2026-12).
   if (hero.length < count) {
     const excludeIds = new Set(hero.map((a) => a.id));
     const filler = await db.article.findMany({
       where: { ...PUBLISHED, id: { notIn: [...excludeIds] } },
-      orderBy: [{ importance: "asc" }, { published_at: "desc" }],
+      orderBy: [{ published_at: "desc" }, { importance: "asc" }],
       take: count - hero.length,
       select: articleSelect,
     });
     hero.push(...filler.map(toPublicArticle));
+  }
+
+  // La publication la plus récente mène SYSTÉMATIQUEMENT la une — même sans
+  // cocher « à la une » (règle éditoriale basique : le dernier article sorti
+  // ouvre la une, puis balayage des plus récents aux plus anciens).
+  const newest = await db.article.findFirst({
+    where: PUBLISHED,
+    orderBy: { published_at: "desc" },
+    select: articleSelect,
+  });
+  if (newest) {
+    const newestPub = toPublicArticle(newest);
+    const idx = hero.findIndex((a) => a.id === newestPub.id);
+    if (idx > 0) hero.splice(idx, 1);
+    if (idx !== 0) hero.unshift(newestPub);
+    if (hero.length > count) hero.length = count;
   }
   return hero;
 }

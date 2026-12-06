@@ -111,14 +111,26 @@ const QUICK_CHIPS = [
   "Installer l'application",
 ];
 
-function answer(input: string): BotReply {
+function answer(input: string, contactHint?: string): BotReply {
   const q = input.toLowerCase();
   let best: { entry: KbEntry; score: number } | null = null;
   for (const entry of KB) {
     const score = entry.keywords.reduce((n, k) => (q.includes(k) ? n + 1 : n), 0);
     if (score > 0 && (!best || score > best.score)) best = { entry, score };
   }
-  return best ? best.entry.reply : FALLBACK;
+  if (!best) return FALLBACK;
+  // Contact : coordonnées RÉELLES des réglages (contact.*) au lieu d'un
+  // texte codé en dur — synchronisées avec Admin → Paramètres.
+  const isContact = best.entry.keywords.some((k) =>
+    ["contact", "telephone", "téléphone", "email", "mail", "adresse", "joindre"].includes(k)
+  );
+  if (isContact && contactHint) {
+    return {
+      text: `Nos coordonnées : ${contactHint}. La page Contact contient tous les détails.`,
+      links: best.entry.reply.links,
+    };
+  }
+  return best.entry.reply;
 }
 
 interface Message {
@@ -127,7 +139,9 @@ interface Message {
   links?: { label: string; href: string }[];
 }
 
-export function Chatbot() {
+/** Résumé des coordonnées réelles (réglages contact.*) transmis par le
+ * layout serveur — remplace l'ancien contact codé en dur. */
+export function Chatbot({ contactHint }: { contactHint?: string }) {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
     {
@@ -145,7 +159,7 @@ export function Chatbot() {
   const send = (raw?: string) => {
     const text = (raw ?? input).trim();
     if (!text) return;
-    const reply = answer(text);
+    const reply = answer(text, contactHint);
     setMessages((prev) => [...prev, { from: "user", text }, { from: "bot", text: reply.text, links: reply.links }]);
     setInput("");
   };

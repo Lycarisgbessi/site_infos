@@ -134,12 +134,33 @@ export function SimpleEditor({
       // automatiquement en vidéo intégrée — le lien nu, lui, resterait un
       // simple texte que la conversion en blocs ne transforme jamais.
       handlePaste: (view, event) => {
-        const text = (event.clipboardData?.getData("text/plain") ?? "").trim();
-        if (!text || /\s/.test(text) || !isVideoUrl(text)) return false;
-        const nodeType = view.state.schema.nodes.videoEmbed;
-        if (!nodeType) return false;
-        view.dispatch(view.state.tr.replaceSelectionWith(nodeType.create({ url: text })));
-        return true;
+        const clipboard = event.clipboardData;
+        const text = (clipboard?.getData("text/plain") ?? "").trim();
+        // ① URL vidéo seule → vidéo intégrée
+        if (text && !/\s/.test(text) && isVideoUrl(text)) {
+          const nodeType = view.state.schema.nodes.videoEmbed;
+          if (nodeType) {
+            view.dispatch(view.state.tr.replaceSelectionWith(nodeType.create({ url: text })));
+            return true;
+          }
+        }
+        // ② Texte brut multi-lignes SANS HTML (collage depuis un PDF/txt) :
+        // chaque retour visuel du document source devient un saut de ligne →
+        // texte « saccadé » coupé en pleine phrase. On réécrit le presse-
+        // papiers : retours SIMPLES → espaces (les \n\n restent des
+        // paragraphes), puis on laisse TipTap insérer normalement.
+        if (clipboard && !clipboard.getData("text/html") && /\n/.test(text)) {
+          const normalized = text
+            .replace(/[ \t]*\n[ \t]*/g, " ")
+            .replace(/ {2,}/g, " ")
+            .trim();
+          try {
+            clipboard.setData("text/plain", normalized);
+          } catch {
+            /* presse-papiers en lecture seule : comportement par défaut */
+          }
+        }
+        return false;
       },
     },
     onUpdate: ({ editor }) => {

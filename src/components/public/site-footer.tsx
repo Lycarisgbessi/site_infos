@@ -2,6 +2,8 @@ import Link from "next/link";
 import { getTranslations, localeTag } from "@/lib/i18n";
 import { db } from "@/lib/db";
 import { getFooterMenus, type NavItem } from "@/lib/public/homepage-data";
+import { getSettingsValues } from "@/server/services/settings";
+import { getSocialLinks, SocialLinks } from "./social-links";
 
 /**
  * Pied de page public — collé en bas de viewport (mt-auto), menus
@@ -57,15 +59,47 @@ async function getFooterPageLinks(fallback: NavItem[]): Promise<NavItem[]> {
 
 export async function SiteFooter() {
   const { translate, locale } = await getTranslations();
-  const [menus, pageLinks] = await Promise.all([
+  const [menus, pageLinks, socialLinks, contactValues] = await Promise.all([
     getFooterMenus(),
     getFooterPageLinks([
       { label: translate("public.topbar.newsletters"), href: "/pages/newsletters" },
       { label: translate("public.topbar.contact"), href: "/pages/contact" },
       { label: translate("public.topbar.advertise"), href: "/pages/publicite" },
     ]),
+    getSocialLinks("footer").catch(() => []),
+    getSettingsValues(["contact.phones", "contact.emails", "contact.address"]).catch(
+      () => ({}) as Record<string, string>
+    ),
   ]);
   const year = new Intl.DateTimeFormat(localeTag(locale), { year: "numeric", timeZone: "Africa/Conakry" }).format(new Date());
+
+  // Contact — SYNCHRONISÉ avec Admin → Paramètres (groupe contact) : toute
+  // modification se répercute ici immédiatement (pages dynamiques).
+  const safeParse = (raw: string | undefined, fallback: unknown): unknown => {
+    if (!raw) return fallback;
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return fallback;
+    }
+  };
+  const phones = ((): string[] => {
+    const p = safeParse(contactValues["contact.phones"], []);
+    if (Array.isArray(p)) return p.filter((v): v is string => typeof v === "string" && v.trim().length > 0).slice(0, 2);
+    if (typeof p === "string" && p.trim()) return [p.trim()];
+    return [];
+  })();
+  const emails = ((): string[] => {
+    const e = safeParse(contactValues["contact.emails"], {});
+    if (Array.isArray(e)) return e.filter((v): v is string => typeof v === "string" && v.includes("@")).slice(0, 1);
+    if (typeof e === "object" && e !== null) {
+      return Object.values(e).filter((v): v is string => typeof v === "string" && v.includes("@")).slice(0, 1);
+    }
+    return [];
+  })();
+  const addressRaw = safeParse(contactValues["contact.address"], "");
+  const address = typeof addressRaw === "string" ? addressRaw.trim() : "";
+  const hasContact = phones.length > 0 || emails.length > 0 || address.length > 0;
 
   const exploreLinks: NavItem[] = [
     { label: translate("public.nav.rubriques"), href: "/rubriques" },
@@ -124,7 +158,36 @@ export async function SiteFooter() {
           </nav>
         </div>
 
-        <div className="mt-8 flex flex-col items-start justify-between gap-2 border-t border-paper/15 pt-4 text-[0.7rem] text-paper/50 md:flex-row md:items-center">
+        {/* Contact + réseaux — synchronisés avec Admin → Paramètres */}
+        <div className="mt-8 flex flex-col items-start justify-between gap-4 border-t border-paper/15 pt-4 md:flex-row md:items-center">
+          <div>
+            <p className="kicker text-paper/50">{translate("public.topbar.contact")}</p>
+            {hasContact ? (
+              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-paper/80">
+                {phones.map((p) => (
+                  <a key={p} href={`tel:${p.replace(/\s+/g, "")}`} className="transition-colors hover:text-red-bright">
+                    ☎ {p}
+                  </a>
+                ))}
+                {emails.map((e) => (
+                  <a key={e} href={`mailto:${e}`} className="transition-colors hover:text-red-bright">
+                    ✉ {e}
+                  </a>
+                ))}
+                {address && <span>📍 {address}</span>}
+              </div>
+            ) : (
+              <p className="mt-2 text-xs text-paper/60">
+                <Link href="/pages/contact" className="transition-colors hover:text-red-bright">
+                  {translate("public.topbar.contact")} →
+                </Link>
+              </p>
+            )}
+          </div>
+          <SocialLinks links={socialLinks} variant="footer" />
+        </div>
+
+        <div className="mt-6 flex flex-col items-start justify-between gap-2 border-t border-paper/15 pt-4 text-[0.7rem] text-paper/50 md:flex-row md:items-center">
           <p>
             © {year} INFOSPRO.net — {translate("public.footer.rights")}
           </p>

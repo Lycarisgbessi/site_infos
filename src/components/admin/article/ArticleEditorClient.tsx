@@ -629,8 +629,12 @@ export function ArticleEditorClient({
               />
             </div>
             <div>
+              <Label htmlFor="short-title" className="kicker">Sous-titre <span className="text-ink-faint">(affiché sous le titre)</span></Label>
+              <Input id="short-title" value={article.short_title ?? ""} onChange={(e) => patch({ short_title: e.target.value })} disabled={!rights.editable} className="mt-1" />
+            </div>
+            <div>
               <Label htmlFor="lede" className="kicker">
-                Chapô (≥ 80 caractères) <span className="text-ink-faint">(recommandé)</span>
+                Chapô (≥ 80 caractères) <span className="text-ink-faint">(recommandé — affiché en gras italique)</span>
               </Label>
               <Textarea id="lede" value={article.lede ?? ""} onChange={(e) => patch({ lede: e.target.value })} disabled={!rights.editable} rows={3} className="mt-1 font-serif text-lg" />
               <p className={`mt-1 text-xs ${(article.lede ?? "").length >= 80 ? "text-success" : "text-ink-faint"}`}>

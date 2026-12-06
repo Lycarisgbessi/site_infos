@@ -90,7 +90,10 @@ function slugifyAnchor(text: string): string {
     .slice(0, 80);
 }
 
-/** Conversion en ligne : HTML → fragments RichText avec marques cumulées. */
+/** Conversion en ligne : HTML → fragments RichText avec marques cumulées.
+ * Les retours à la ligne SIMPLES dans le texte (collages PDF/Word) sont
+ * des retours visuels du document source, pas des sauts de paragraphe :
+ * ramenés à des espaces pour éviter un texte coupé en pleine phrase. */
 function inlineToRichText(
   node: HTMLElement,
   marks: RichTextMark[] = [],
@@ -99,7 +102,9 @@ function inlineToRichText(
   const out: RichText = [];
   for (const child of node.childNodes) {
     if (child.nodeType === 3) {
-      const raw = (child.text ?? child.rawText ?? "").replace(/\u00a0/g, " ");
+      const raw = (child.text ?? child.rawText ?? "")
+        .replace(/\u00a0/g, " ")
+        .replace(/[ \t]*\n[ \t]*/g, " ");
       if (raw.length === 0) continue;
       const fragment: RichText[number] = { text: raw };
       if (marks.length > 0) fragment.marks = [...marks];

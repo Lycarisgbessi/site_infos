@@ -3,6 +3,7 @@ import { getTranslations, localeTag, type Locale } from "@/lib/i18n";
 import { LanguageSwitcher } from "@/lib/i18n/language-switcher";
 import { getAdCampaigns, getMainMenu, getWeather, type NavItem } from "@/lib/public/homepage-data";
 import { CategoryNav } from "./category-nav";
+import { getSocialLinks, SocialLinks } from "./social-links";
 import { AdBanner } from "./ad-slot";
 import { WorldClock } from "./world-clock";
 import { SloganTypewriter } from "./slogan-typewriter";
@@ -34,15 +35,11 @@ function formatDate(d: Date, locale: string): string {
 export async function TopBar() {
   const { translate, locale } = await getTranslations();
   const now = new Date();
-
-  // Météo compacte (1re ville visible — Conakry) : best-effort, jamais bloquant
-  let weather: { city: string; temperature: number } | null = null;
-  try {
-    const w = await getWeather(1);
-    if (w[0]) weather = { city: w[0].city, temperature: Math.round(w[0].temperature) };
-  } catch {
-    weather = null;
-  }
+  const [weatherRes, socialLinks] = await Promise.all([
+    getWeather(1).catch(() => [] as { city: string; temperature: number }[]),
+    getSocialLinks("header").catch(() => []),
+  ]);
+  const weather = weatherRes[0] ? { city: weatherRes[0].city, temperature: Math.round(weatherRes[0].temperature) } : null;
 
   return (
     <div className="bg-brand-red text-white">
@@ -62,20 +59,27 @@ export async function TopBar() {
             </span>
           )}
         </p>
-        <WorldClock />
-        <nav aria-label={translate("public.topbar.advertise")} className="hidden items-center gap-5 md:flex">
-          <div className="flex items-center gap-5">
-            <Link href="/pages/newsletters" className="font-medium text-white/90 transition-colors duration-200 hover:text-white hover:underline hover:decoration-white/60 hover:underline-offset-4">
-              {translate("public.topbar.newsletters")}
-            </Link>
-            <Link href="/pages/contact" className="font-medium text-white/90 transition-colors duration-200 hover:text-white hover:underline hover:decoration-white/60 hover:underline-offset-4">
-              {translate("public.topbar.contact")}
-            </Link>
-            <Link href="/pages/publicite" className="font-medium text-white/90 transition-colors duration-200 hover:text-white hover:underline hover:decoration-white/60 hover:underline-offset-4">
-              {translate("public.topbar.advertise")}
-            </Link>
+        <div className="flex items-center gap-4">
+          <WorldClock />
+          {/* Réseaux sociaux — bien visibles dans la barre rouge (paramétrables
+              dans Admin → Paramètres → social.links) */}
+          <div className="hidden items-center sm:flex">
+            <SocialLinks links={socialLinks} variant="header" />
           </div>
-        </nav>
+          <nav aria-label={translate("public.topbar.advertise")} className="hidden items-center gap-5 md:flex">
+            <div className="flex items-center gap-5">
+              <Link href="/pages/newsletters" className="font-medium text-white/90 transition-colors duration-200 hover:text-white hover:underline hover:decoration-white/60 hover:underline-offset-4">
+                {translate("public.topbar.newsletters")}
+              </Link>
+              <Link href="/pages/contact" className="font-medium text-white/90 transition-colors duration-200 hover:text-white hover:underline hover:decoration-white/60 hover:underline-offset-4">
+                {translate("public.topbar.contact")}
+              </Link>
+              <Link href="/pages/publicite" className="font-medium text-white/90 transition-colors duration-200 hover:text-white hover:underline hover:decoration-white/60 hover:underline-offset-4">
+                {translate("public.topbar.advertise")}
+              </Link>
+            </div>
+          </nav>
+        </div>
       </div>
     </div>
   );

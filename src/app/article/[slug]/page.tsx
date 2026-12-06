@@ -243,7 +243,13 @@ export default async function ArticlePage({ params }: PageProps) {
 
               {article.kicker && <p className="kicker mt-4 text-brand-red">{article.kicker}</p>}
               <h1 className="mt-2 font-serif text-4xl font-bold leading-tight tracking-tight">{article.title}</h1>
-              {article.lede && <p className="mt-4 font-serif text-xl leading-relaxed text-ink-soft">{article.lede}</p>}
+              {/* Sous-titre — sous le titre, plus discret (§06.1 hiérarchie
+                  surtitre → titre → sous-titre → chapô) */}
+              {article.short_title && (
+                <p className="mt-2 font-serif text-2xl font-semibold leading-snug text-ink">{article.short_title}</p>
+              )}
+              {/* Chapô — toujours en gras + italique (règle éditoriale rédaction) */}
+              {article.lede && <p className="mt-4 font-serif text-xl font-bold italic leading-relaxed text-ink-soft">{article.lede}</p>}
 
               <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-1 border-y border-rule py-3 text-xs text-ink-faint">
                 <span className="font-semibold text-ink-soft">
