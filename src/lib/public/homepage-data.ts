@@ -181,11 +181,14 @@ export async function getHeroArticles(count = 5): Promise<PublicArticle[]> {
 }
 
 /** Section par rubrique : 1 vedette + liste. Les rubriques masquées
- * (is_visible=false) ou supprimées ne produisent aucune section. */
+ * (is_visible=false) ou supprimées ne produisent aucune section.
+ * Ordre strictement chronologique — la publication la plus récente est
+ * toujours en tête (règle éditoriale : l'importance ne doit jamais
+ * faire passer un vieil article devant un article neuf). */
 export async function getSectionArticles(categorySlug: string, count = 5): Promise<PublicArticle[]> {
   const rows = await db.article.findMany({
     where: { ...PUBLISHED, category: { slug: categorySlug, is_visible: true, deleted_at: null } },
-    orderBy: [{ importance: "asc" }, { published_at: "desc" }],
+    orderBy: { published_at: "desc" },
     take: count,
     select: articleSelect,
   });
