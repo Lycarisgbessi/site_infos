@@ -30,7 +30,9 @@ function isTransientDbError(error: unknown): boolean {
   return error instanceof Error && TRANSIENT_DB_PATTERN.test(error.message);
 }
 
-const RETRY_DELAY_MS = 1200;
+const RETRY_DELAYS_MS = [1200, 3000, 5000]; // ~9 s de couverture cumulée :
+// un réveil Neon (cold start) dure 0,5–2 s, mais une indisponibilité
+// passagère peut durer plusieurs secondes — trois relances max.
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function newClient(): PrismaClient {
@@ -46,12 +48,13 @@ export const db = base.$extends({
   query: {
     $allModels: {
       async $allOperations({ args, query }) {
-        try {
-          return await query(args);
-        } catch (error) {
-          if (!isTransientDbError(error)) throw error;
-          await sleep(RETRY_DELAY_MS);
-          return query(args);
+        for (let attempt = 0; ; attempt += 1) {
+          try {
+            return await query(args);
+          } catch (error) {
+            if (!isTransientDbError(error) || attempt >= RETRY_DELAYS_MS.length) throw error;
+            await sleep(RETRY_DELAYS_MS[attempt]);
+          }
         }
       },
     },
