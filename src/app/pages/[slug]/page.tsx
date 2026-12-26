@@ -352,6 +352,29 @@ export default async function PublicPage({ params }: { params: Promise<{ slug: s
                   <BlockRenderer blocks={blocks} mediaById={mediaById} articleTitles={articleTitles} adsEnabled={true} />
                 </div>
               )}
+
+              {/* Guichet « Demander un service » — sur la page Contact (§24),
+                  APRÈS le contenu édité : commande structurée (rédaction,
+                  parution, publicité…) traitée par la régie */}
+              {slug === "contact" ? (
+                <section aria-label="Demander un service" className="mt-10">
+                  <header className="border-b-2 border-ink pb-3">
+                    <p className="kicker flex items-center gap-1.5 text-brand-red">
+                      <Handshake className="size-4" aria-hidden /> Demander un service
+                    </p>
+                    <h2 className="mt-2 font-serif text-2xl font-black tracking-tight md:text-3xl">
+                      Passez votre commande en ligne
+                    </h2>
+                    <p className="mt-2 text-sm text-ink-soft">
+                      Rédaction d&apos;articles, parution magazine, publicité bannière, reportage,
+                      interview… Décrivez votre besoin : notre régie vous répond sous 48 h ouvrées.
+                    </p>
+                  </header>
+                  <div className="mt-5">
+                    <ServiceRequestForm />
+                  </div>
+                </section>
+              ) : null}
             </article>
           ) : null}
 
