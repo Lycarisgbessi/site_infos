@@ -10,6 +10,7 @@ import { getSettingsByGroup } from "@/server/services/settings";
 import { listActiveTeam, type PublicTeamMemberView } from "@/server/services/team";
 import { listActivePartners, type PublicPartnerView } from "@/server/services/partners";
 import { PartnersMarquee } from "@/components/public/partners-marquee";
+import { ServiceRequestForm } from "@/components/public/service-request-form";
 import { TopBar, SiteHeader } from "@/components/public/site-header";
 import { SiteFooter } from "@/components/public/site-footer";
 import { NewsletterBlock } from "@/components/public/newsletter-block";
@@ -543,9 +544,26 @@ export default async function PublicPage({ params }: { params: Promise<{ slug: s
                     </div>
                   </div>
 
-                  <p className="mt-6 border border-dashed border-rule-strong p-4 text-sm text-ink-soft">
-                    {translate("public.pages.contact.formHint")}
-                  </p>
+                  {/* Guichet « Demander un service » (§24) : commande structurée
+                      (rédaction, parution, publicité, reportage…) traitée par
+                      la régie dans /admin/commandes */}
+                  <div className="mt-8">
+                    <header className="border-b-2 border-ink pb-3">
+                      <p className="kicker flex items-center gap-1.5 text-brand-red">
+                        <Handshake className="size-4" aria-hidden /> Demander un service
+                      </p>
+                      <h2 className="mt-2 font-serif text-2xl font-black tracking-tight md:text-3xl">
+                        Passez votre commande en ligne
+                      </h2>
+                      <p className="mt-2 text-sm text-ink-soft">
+                        Rédaction d&apos;articles, parution magazine, publicité bannière, reportage,
+                        interview… Décrivez votre besoin : notre régie vous répond sous 48 h ouvrées.
+                      </p>
+                    </header>
+                    <div className="mt-5">
+                      <ServiceRequestForm />
+                    </div>
+                  </div>
                 </section>
               )}
 

@@ -132,6 +132,7 @@ export const frDictionary = {
   "public.ad.demoText": "Contactez notre régie pour réserver cet emplacement.",
   "public.ad.demoCta": "Nous contacter",
   "admin.nav.adregie": "Régie publicitaire",
+  "admin.nav.orders": "Commandes",
   "admin.nav.podcast": "Podcast / FM",
 
   // ─── Bandeaux du site ────────────────────────────────────────────

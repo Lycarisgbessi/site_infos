@@ -1575,3 +1575,28 @@ model PodcastEpisode {
   @@index([season_id, position])
   @@map("podcast_episodes")
 }
+
+/// Commandes de services (§24 — guichet « Demander un service ») : demandes
+/// soumises par les visiteurs depuis la page Contact (rédaction, parution,
+/// publicité, reportage…) et traitées par la régie (statut + note interne).
+model ServiceRequest {
+  id         String   @id @default(uuid(7))
+  service_key String  @map("service_key") // article_redaction, pub_banniere…
+  name       String
+  org        String?
+  email      String
+  phone      String?
+  budget     String?  // fourchette indicative, texte libre
+  deadline   String?  // échéance souhaitée, texte libre
+  message    String
+  status     String   @default("new") // new | in_progress | done | rejected
+  admin_note String?  @map("admin_note")
+  handled_by String?  @map("handled_by")
+  ip_hash    String?  @map("ip_hash")
+  user_agent String?  @map("user_agent")
+  created_at DateTime @default(now()) @map("created_at")
+  updated_at DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@index([status, created_at])
+  @@map("service_requests")
+}
