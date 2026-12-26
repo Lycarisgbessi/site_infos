@@ -63,3 +63,28 @@ db/*.db-journal
 
 # tooling
 *.tsbuildinfo
+
+# artefacts de diagnostic locaux (cookie jars, payloads de test)
+.c.txt
+.cj.txt
+.aid.txt
+.aid2.txt
+tmp-*.mjs
+.tmp-*
+.mimosa/
+rsc.txt
+cr*.json
+t.json
+b.json
+b2.json
+p1.json
+p2.json
+p3.json
+p4.json
+editor.html
+q.json
+home.html
+home-check.html
+contact-live.html
+swcheck.js
+create-test.json
