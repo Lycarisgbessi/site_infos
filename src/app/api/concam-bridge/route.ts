@@ -40,7 +40,7 @@ async function flushStats(): Promise<void> {
     await fetch(`${CONCAM_API_URL}/api/ingest/stats`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-api-key': CONCAM_API_KEY },
-      body: JSON.stringify({ site: SITE_ID, date, visites: c.visites, visiteurs: c.visiteurs, pagesVues: c.pagesVues }),
+      body: JSON.stringify({ site: SITE_ID, date, visites: c.visites, visiteurs: c.visiteurs, pagesVues: c.pagesVues, mode: 'delta' }),
     });
     // Compteurs transmis — on remet à zéro la période
     c.visites = 0;
