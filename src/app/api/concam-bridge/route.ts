@@ -63,6 +63,9 @@ export async function POST(req: NextRequest) {
   try { body = await req.json(); } catch { /* corps vide */ }
 
   if (body.kind === 'visite') {
+    // Serverless : la transmission part au plus tard à la visite suivante
+    // (le timer 60 s ne vit que pendant une invocation chaude).
+    await flushStats();
     const visitId = String(body.visitId || req.headers.get('x-forwarded-for') || req.headers.get('user-agent') || 'anonyme');
     const nouvelle = marquerVisite(visitId);
     return NextResponse.json({ ok: true, nouvelleVisite: nouvelle });
