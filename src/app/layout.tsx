@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { ThemeProvider } from "next-themes";
 import "./globals.css";
 import { Toaster } from "@/components/ui/toaster";
+import { ConcamVisites } from "@/components/ConcamVisites";
 import { fontVariables, fontCaveat } from "@/lib/fonts";
 import { getTranslations, resolveLocale, localeDir, localeTag } from "@/lib/i18n";
 import { getSettingsValues } from "@/server/services/settings";
@@ -192,6 +193,7 @@ export default async function RootLayout({
             }}
           />
           <Toaster />
+          <ConcamVisites />
         </ThemeProvider>
       </body>
     </html>
