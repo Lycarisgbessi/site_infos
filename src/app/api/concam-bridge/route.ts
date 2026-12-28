@@ -27,6 +27,7 @@ function marquerVisite(visitId: string): boolean {
   if (c.visiteursVus.has(visitId)) return false;
   c.visiteursVus.add(visitId);
   c.visites += 1;
+  c.visiteurs += 1;
   c.pagesVues += 1;
   return true;
 }
