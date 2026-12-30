@@ -88,3 +88,6 @@ home-check.html
 contact-live.html
 swcheck.js
 create-test.json
+
+.vercel
+.env*
