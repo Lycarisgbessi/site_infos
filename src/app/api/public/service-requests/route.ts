@@ -73,8 +73,9 @@ export async function POST(request: NextRequest) {
     const reference = `CMD-${row.id.slice(-6).toUpperCase()}`;
 
     // Pont CONCAM Gestion : la commande de service part vers l'unité Média-Presse
-    // du logiciel de gestion. Jamais bloquant pour le visiteur.
-    void transmettreCommandeConcam({
+    // du logiciel de gestion. On ATTEND la transmission (courte) avant de répondre :
+    // sur Vercel, une promesse non attendue après le return est gelée avec la fonction.
+    await transmettreCommandeConcam({
       service: input.service_key,
       clientNom: input.org ? `${input.name} (${input.org})` : input.name,
       clientEmail: input.email,
