@@ -6,6 +6,7 @@ import { rateLimit } from "@/lib/rate-limit";
 import { auditLog } from "@/lib/audit";
 import { hashIp } from "@/lib/auth/session";
 import { serviceRequestSubmitSchema } from "@/schemas/service-request";
+import { transmettreCommandeConcam } from "@/server/services/concam-bridge";
 
 /**
  * POST /api/public/service-requests — guichet « Demander un service » (§24) :
@@ -70,6 +71,20 @@ export async function POST(request: NextRequest) {
     });
 
     const reference = `CMD-${row.id.slice(-6).toUpperCase()}`;
+
+    // Pont CONCAM Gestion : la commande de service part vers l'unité Média-Presse
+    // du logiciel de gestion. Jamais bloquant pour le visiteur.
+    void transmettreCommandeConcam({
+      service: input.service_key,
+      clientNom: input.org ? `${input.name} (${input.org})` : input.name,
+      clientEmail: input.email,
+      clientTel: input.phone || "",
+      montant: Number(String(input.budget ?? "").replace(/[^\d.]/g, "")) || 0,
+      details: [`Réf. site : ${reference}`, input.deadline ? `Échéance : ${input.deadline}` : null, input.message]
+        .filter(Boolean)
+        .join(" · "),
+    }).catch(() => {});
+
     return apiOk({ ok: true, reference });
   } catch (error) {
     if (error instanceof z.ZodError) {
